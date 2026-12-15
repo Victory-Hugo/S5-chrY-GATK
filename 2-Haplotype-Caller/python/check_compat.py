@@ -55,7 +55,8 @@ def run(reference: str, contig: str, region_bed: str, bam_list: str, output: str
     if contig not in fai.references:
         raise ValueError(f"{reference}: contig {contig} not found")
     length = fai.get_reference_length(contig)
-    ref_md5 = _dict_md5(Path(reference).with_suffix(".dict"), contig)
+    base = reference[:-3] if reference.endswith(".gz") else reference
+    ref_md5 = _dict_md5(Path(base).with_suffix(".dict"), contig)
     n, bp = _check_bed(region_bed, contig, length)
     log.info("reference %s:%d; BED %d intervals, %d bp", contig, length, n, bp)
 
@@ -93,7 +94,7 @@ def run(reference: str, contig: str, region_bed: str, bam_list: str, output: str
 
 def build_parser():
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    p.add_argument("--reference", required=True, help="FASTA with .fai and .dict")
+    p.add_argument("--reference", required=True, help="FASTA (plain or bgzip with .gzi) with .fai and .dict")
     p.add_argument("--contig", required=True)
     p.add_argument("--region-bed", required=True)
     p.add_argument("--bam-list", required=True, help="TSV: sample_id, bam_path")

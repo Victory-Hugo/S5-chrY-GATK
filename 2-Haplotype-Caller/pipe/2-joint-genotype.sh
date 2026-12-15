@@ -28,7 +28,7 @@ done > "$MAP"
 
 # 2. 分片
 echo "[1/3] $REGION_TAG: $(wc -l < "$MAP") sample(s), $PARAM_SHARD_COUNT shard(s)"
-"$GATK" --java-options "$JOPT" BedToIntervalList -I "$REGION_BED" -SD "${REF%.*}.dict" \
+"$GATK" --java-options "$JOPT" BedToIntervalList -I "$REGION_BED" -SD "$REF_DICT" \
   -O "$T/region.interval_list" > "$T/intervals.log" 2>&1
 "$GATK" --java-options "$JOPT" SplitIntervals -R "$REF" -L "$T/region.interval_list" \
   --scatter-count "$PARAM_SHARD_COUNT" --subdivision-mode INTERVAL_SUBDIVISION \

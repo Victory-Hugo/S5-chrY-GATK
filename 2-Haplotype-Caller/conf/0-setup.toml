@@ -15,6 +15,7 @@ chain_38_37 = "https://hgdownload.soe.ucsc.edu/goldenPath/hg38/liftOver/hg38ToHg
 
 [software]
 samtools = "samtools"
+bgzip    = "bgzip"
 bedtools = "bedtools"
 python   = "python"
 liftover_module = "python/liftover_bed.py"
@@ -23,17 +24,20 @@ liftover_module = "python/liftover_bed.py"
 liftover_min_identity = 0.999   # 每个映射块的序列一致性下限
 liftover_min_fraction = 0.99    # Poznik 区域成功映射的碱基比例下限
 
+[runtime]
+threads = 8                     # bgzip 压缩线程
+
 # Poznik et al. (2013) chrY 可调用区域为 GRCh37 原生坐标；GRCh38 由其经 chain 映射得到
 [grch37]
 reference_url = "https://ftp.1000genomes.ebi.ac.uk/vol1/ftp/technical/reference/phase2_reference_assembly_sequence/hs37d5.fa.gz"
-reference     = "data/reference/GRCh37/hs37d5.fa"
+reference     = "data/reference/GRCh37/hs37d5.fa.gz"             # bgzip 压缩
 contig        = "Y"
 par_url       = "https://ftp-trace.ncbi.nlm.nih.gov/ReferenceSamples/giab/release/genome-stratifications/v3.6/GRCh37@all/XY/GRCh37_chrY_PAR.bed.gz"
 region_dir    = "data/regions/GRCh37"            # accessible.bed / full.bed
 
 [grch38]
 reference_url = "https://ftp.ncbi.nlm.nih.gov/genomes/all/GCA/000/001/405/GCA_000001405.15_GRCh38/seqs_for_alignment_pipelines.ucsc_ids/GCA_000001405.15_GRCh38_full_plus_hs38d1_analysis_set.fna.gz"
-reference     = "data/reference/GRCh38/GCA_000001405.15_GRCh38_full_plus_hs38d1_analysis_set.fna"
+reference     = "data/reference/GRCh38/GCA_000001405.15_GRCh38_full_plus_hs38d1_analysis_set.fna.gz"
 contig        = "chrY"
 par_url       = "https://ftp-trace.ncbi.nlm.nih.gov/ReferenceSamples/giab/release/genome-stratifications/v3.6/GRCh38@all/XY/GRCh38_chrY_PAR.bed.gz"
 region_dir    = "data/regions/GRCh38"

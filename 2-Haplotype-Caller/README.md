@@ -25,7 +25,7 @@
 | 内容 | 位置 |
 |---|---|
 | GATK 4.6.2.0、Eclipse Temurin JDK 17 | `bin/` |
-| hs37d5、GRCh38 analysis set 及 `.fai`/`.dict` | `data/reference/<build>/` |
+| hs37d5、GRCh38 analysis set（bgzip 压缩，`.fa.gz` + `.fai`/`.gzi`/`.dict`，各约 0.8 GB） | `data/reference/<build>/` |
 | `accessible.bed`、`full.bed` | `data/regions/<build>/` |
 | `liftover_qc.tsv`、`region_summary.tsv` | `output/result/0-setup/` |
 

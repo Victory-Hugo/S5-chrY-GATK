@@ -37,14 +37,15 @@ export JAVA_HOME="$BIN/jdk" PATH="$BIN/jdk/bin:$PATH"
 GATK="$BIN/gatk/gatk"
 
 # 2. 参考基因组
+#    bgzip 压缩（.gz + .fai + .gzi），字典为去掉 .fa.gz 后的 .dict（GATK 默认命名）
 for b in grch37 grch38; do
-  ref=$(cfg $b reference); dict="${ref%.*}.dict"
-  [[ -s "$dict" && -s "$ref.fai" ]] && continue
+  ref=$(cfg $b reference); dict="${ref%.gz}"; dict="${dict%.*}.dict"
+  [[ -s "$dict" && -s "$ref.fai" && -s "$ref.gzi" ]] && continue
   echo "[setup] reference $b"
   mkdir -p "$(dirname "$ref")"
-  fetch "$(cfg $b reference_url)" "$T/$b.fa.gz"
-  gzip -dc "$T/$b.fa.gz" > "$T/$b.fa"
-  mv "$T/$b.fa" "$ref"
+  fetch "$(cfg $b reference_url)" "$T/$b.download.gz"
+  gzip -dc "$T/$b.download.gz" | "$SOFTWARE_BGZIP" -@ "$RUNTIME_THREADS" -c > "$T/$b.fa.gz"
+  mv "$T/$b.fa.gz" "$ref"
   "$SOFTWARE_SAMTOOLS" faidx "$ref"
   "$SOFTWARE_SAMTOOLS" dict -u "file://$(realpath "$ref")" -o "$dict" "$ref"
 done
