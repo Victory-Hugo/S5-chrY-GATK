@@ -16,20 +16,36 @@
 | `mode` | `accessible`（默认）：Poznik 可调用区域 − PAR − N；`full`：全部非 N 区段 − PAR |
 | `custom_bed` | 非空时替代 `mode`；须与 `build` 同坐标、同染色体命名 |
 
+## 本地资源与数据来源
+
+本目录自带全部软件与参考数据，2026-12-15 获取。参考基因组由原始 gzip 转为 bgzip。
+
+| 本地文件 | 内容 | 来源 |
+|---|---|---|
+| `bin/gatk/` | GATK 4.6.2.0 | https://github.com/broadinstitute/gatk/releases/download/4.6.2.0/gatk-4.6.2.0.zip |
+| `bin/jdk/` | Eclipse Temurin JDK 17.0.21.1 | https://api.adoptium.net/v3/binary/latest/17/ga/linux/x64/jdk/hotspot/normal/eclipse |
+| `data/reference/GRCh37/hs37d5.fa.gz` | GRCh37 + decoy（1000 Genomes Phase 2 参考，染色体名 `Y`） | https://ftp.1000genomes.ebi.ac.uk/vol1/ftp/technical/reference/phase2_reference_assembly_sequence/hs37d5.fa.gz |
+| `data/reference/GRCh38/GCA_000001405.15_GRCh38_full_plus_hs38d1_analysis_set.fna.gz` | GRCh38 analysis set（PAR 已屏蔽，染色体名 `chrY`） | https://ftp.ncbi.nlm.nih.gov/genomes/all/GCA/000/001/405/GCA_000001405.15_GRCh38/seqs_for_alignment_pipelines.ucsc_ids/GCA_000001405.15_GRCh38_full_plus_hs38d1_analysis_set.fna.gz |
+| `data/source/chrY_callable_regions.20130802.bed` | chrY 可调用区域，GRCh37 坐标（Poznik et al. 2013, *Science* 341:562；Poznik et al. 2016, *Nature Genetics* 沿用） | https://ftp.1000genomes.ebi.ac.uk/vol1/ftp/release/20130502/supporting/chrY/chrY_callable_regions.20130802.bed |
+| `data/source/hg19ToHg38.over.chain.gz`、`hg38ToHg19.over.chain.gz` | UCSC liftOver chain | https://hgdownload.soe.ucsc.edu/goldenPath/hg19/liftOver/hg19ToHg38.over.chain.gz 、https://hgdownload.soe.ucsc.edu/goldenPath/hg38/liftOver/hg38ToHg19.over.chain.gz |
+| `data/source/GRCh37_chrY_PAR.bed.gz`、`GRCh38_chrY_PAR.bed.gz` | chrY PAR（GIAB genome stratifications v3.6；Dwarshuis et al. 2024, *Nature Communications*） | https://ftp-trace.ncbi.nlm.nih.gov/ReferenceSamples/giab/release/genome-stratifications/v3.6/GRCh37@all/XY/GRCh37_chrY_PAR.bed.gz 、…/v3.6/GRCh38@all/XY/GRCh38_chrY_PAR.bed.gz |
+
+MD5：`hs37d5.fa.gz` 34096dac17ec49c74f331560a3a15917；`GCA_..._analysis_set.fna.gz` 230f812c7a658ed4a6cbe2c8ad9dc41c；`chrY_callable_regions.20130802.bed` 98d4f1b16c3208fdabc5918a2b699764；`hg19ToHg38.over.chain.gz` 35887f73fe5e2231656504d1f6430900；`hg38ToHg19.over.chain.gz` ff3031d93792f4cbb86af44055efd903；`GRCh37_chrY_PAR.bed.gz` 79ac23a9c139be68ca5002028458a123；`GRCh38_chrY_PAR.bed.gz` 4af9c2db3f32fd22f183f00414a77d60。
+
+另需 Conda 环境提供 `samtools`、`bcftools`、`bedtools`、`parallel` 及 Python（`pysam`、`tomli`）。
+
 ## 步骤
 
-### 0-setup（仅首次）
+### 0-setup
 
-`bash pipe/0-setup.sh`
+`bash pipe/0-setup.sh`：只使用本地文件，不联网。
 
-| 内容 | 位置 |
-|---|---|
-| GATK 4.6.2.0、Eclipse Temurin JDK 17 | `bin/` |
-| hs37d5、GRCh38 analysis set（bgzip 压缩，`.fa.gz` + `.fai`/`.gzi`/`.dict`，各约 0.8 GB） | `data/reference/<build>/` |
-| `accessible.bed`、`full.bed` | `data/regions/<build>/` |
-| `liftover_qc.tsv`、`region_summary.tsv` | `output/result/0-setup/` |
+1. 检查 `bin/` 中的 GATK 与 JDK。
+2. 参考基因组缺少 `.fai`、`.gzi` 或 `.dict` 时补建。
+3. 由 `data/source/` 构建 `data/regions/<build>/{accessible,full}.bed`。
+4. 将 `liftover_qc.tsv`、`region_summary.tsv` 写入 `output/result/0-setup/`。
 
-区域构建：
+#### 区域构建
 
 - **PAR**：GIAB genome stratifications v3.6 的 GRCh37/GRCh38 原生 chrY PAR。
 - **full**：参考序列中非 N 区段（`ScatterIntervalsByNs`）− PAR。
@@ -69,7 +85,7 @@ Poznik 区域 10,445,993 bp 中有 10,365,818 bp（99.23%）映射到 GRCh38。�
 
 GVCF 来自其他来源（无 BAM）时，同样只需本步骤：
 
-1. `bash pipe/0-setup.sh`（一次）准备软件、参考基因组与区域 BED。
+1. 本目录已含软件、参考基因组与区域 BED（见“本地资源与数据来源”），无需下载。
 2. GVCF 须满足：与 `build` 相同的参考版本（GRCh37：hs37d5，`Y`；GRCh38：GRCh38 analysis set，`chrY`）；由 `HaplotypeCaller -ploidy 1 -ERC GVCF` 再经 `ReblockGVCF -ploidy 1 -do-qual-approx` 生成；覆盖所选区域（`full` 的 GVCF 可用于 `accessible`，反之 accessible 以外的区域视为无覆盖）；bgzip 压缩并有 `.tbi`。
 3. 按 `meta/2-GVCF-path.txt` 的格式（`sample_id<TAB>GVCF 绝对路径`）写入，在 `conf/2-joint-genotype.toml` 中设置 `build`、`mode`，运行 `bash pipe/2-joint-genotype.sh`。
 
