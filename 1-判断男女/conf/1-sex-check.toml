@@ -1,0 +1,24 @@
+# 1-sex-check：idxstats 判定性别并提取男性 chrY BAM
+
+[path]
+bam_list    = "meta/1-BAM-path.txt"          # 两列 TSV：sample_id  bam_path（BAI 与 BAM 同目录）
+temp_dir    = "temp/1-sex-check"
+result_dir  = "output/result/1-sex-check"
+sex_module  = "python/sex_check.py"
+
+[software]
+samtools = "samtools"
+parallel = "parallel"
+python   = "python"
+
+[param]
+y_contig        = "chrY"
+x_contig        = "chrX"
+autosome_regex  = "^(chr)?([1-9]|1[0-9]|2[0-2])$"
+male_min_y      = 0.05   # Y/A 读段密度比 ≥ 此值为男性
+female_max_y    = 0.02   # Y/A 读段密度比 ≤ 此值为女性；之间为 ambiguous
+
+[runtime]
+jobs      = 4
+threads   = 2            # 每个提取任务的 samtools 线程数
+overwrite = false        # false 时跳过已存在的 chrY BAM

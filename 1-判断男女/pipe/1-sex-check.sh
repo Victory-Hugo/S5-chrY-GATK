@@ -1,0 +1,45 @@
+#!/usr/bin/env bash
+# 1-sex-check：samtools idxstats 判定性别 → 提取男性 chrY BAM
+# 用法: bash pipe/1-sex-check.sh [conf/1-sex-check.toml]
+set -euo pipefail
+cd "$(dirname "${BASH_SOURCE[0]}")/.."
+source script/load_config.sh "${1:-conf/1-sex-check.toml}"
+
+IDX_DIR="$PATH_TEMP_DIR/idxstats"
+BAM_TMP="$PATH_TEMP_DIR/chrY_bam"
+BAM_OUT="$PATH_RESULT_DIR/chrY_bam"
+QC_TSV="sex_qc.tsv"
+mkdir -p "$IDX_DIR" "$BAM_TMP" "$BAM_OUT"
+
+# 1. idxstats
+echo "[1/3] samtools idxstats"
+"$SOFTWARE_PARALLEL" --bar --halt now,fail=1 -j "$RUNTIME_JOBS" --colsep '\t' \
+  "$SOFTWARE_SAMTOOLS" idxstats {2} '>' "$IDX_DIR/{1}.idxstats.tsv" :::: "$PATH_BAM_LIST"
+
+# 2. 性别判定
+echo "[2/3] sex inference"
+"$SOFTWARE_PYTHON" "$PATH_SEX_MODULE" \
+  --idxstats-dir "$IDX_DIR" --bam-list "$PATH_BAM_LIST" --output "$PATH_TEMP_DIR/$QC_TSV" \
+  --x-contig "$PARAM_X_CONTIG" --y-contig "$PARAM_Y_CONTIG" --autosome-regex "$PARAM_AUTOSOME_REGEX" \
+  --male-min-y "$PARAM_MALE_MIN_Y" --female-max-y "$PARAM_FEMALE_MAX_Y"
+mv "$PATH_TEMP_DIR/$QC_TSV" "$PATH_RESULT_DIR/$QC_TSV"
+
+# 3. 提取男性 chrY
+echo "[3/3] extract chrY BAM (male)"
+MALES="$PATH_TEMP_DIR/male.tsv"
+awk -F'\t' 'NR>1 && $9=="male"{print $1"\t"$2}' "$PATH_RESULT_DIR/$QC_TSV" > "$MALES"
+# 删除不再判定为男性的旧输出
+for f in "$BAM_OUT"/*.chrY.bam; do
+  [[ -e "$f" ]] || continue
+  s=$(basename "$f" .chrY.bam)
+  cut -f1 "$MALES" | grep -qxF "$s" || rm -f "$f" "$f.bai"
+done
+[[ "$RUNTIME_OVERWRITE" == true ]] || awk -F'\t' -v d="$BAM_OUT" \
+  '{f=d"/"$1".chrY.bam"; if ((getline l < (f".bai")) <= 0) print; close(f".bai")}' "$MALES" > "$MALES.todo" && mv "$MALES.todo" "$MALES"
+if [[ -s "$MALES" ]]; then
+  "$SOFTWARE_PARALLEL" --bar --halt now,fail=1 -j "$RUNTIME_JOBS" --colsep '\t' \
+    "$SOFTWARE_SAMTOOLS" view -@ "$RUNTIME_THREADS" -b -o "$BAM_TMP/{1}.chrY.bam" {2} "$PARAM_Y_CONTIG" \
+    '&&' "$SOFTWARE_SAMTOOLS" index "$BAM_TMP/{1}.chrY.bam" \
+    '&&' mv "$BAM_TMP/{1}.chrY.bam" "$BAM_TMP/{1}.chrY.bam.bai" "$BAM_OUT/" :::: "$MALES"
+fi
+echo "[DONE] $(cut -f9 "$PATH_RESULT_DIR/$QC_TSV" | tail -n +2 | sort | uniq -c | xargs)"

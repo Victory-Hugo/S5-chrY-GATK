@@ -1,0 +1,6 @@
+HG001	/mnt/d/5-NCBI-Reference/3-Human/example/HG001.bam
+HG002	/mnt/d/5-NCBI-Reference/3-Human/example/HG002.bam
+HG003	/mnt/d/5-NCBI-Reference/3-Human/example/HG003.bam
+HG004	/mnt/d/5-NCBI-Reference/3-Human/example/HG004.bam
+HG005	/mnt/d/5-NCBI-Reference/3-Human/example/HG005.bam
+HG006	/mnt/d/5-NCBI-Reference/3-Human/example/HG006.bam

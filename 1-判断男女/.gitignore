@@ -1,0 +1,5 @@
+output/
+temp/
+cache/
+log/
+__pycache__/
