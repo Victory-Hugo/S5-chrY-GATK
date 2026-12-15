@@ -2,7 +2,7 @@
 
 [path]
 setup_conf = "conf/0-setup.toml"
-gvcf_list  = "meta/2-GVCF-path.txt"               # 两列 TSV：sample_id  gvcf_path（用户准备）
+gvcf_list  = "meta/2-GVCF-path.txt"               # 用户准备，两列 TSV：sample_id  GVCF 绝对路径
 temp_dir   = "temp/2-joint-genotype"
 result_dir = "output/result/2-joint-genotype"     # 输出于 <build>/<mode>/
 

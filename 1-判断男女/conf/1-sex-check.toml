@@ -1,7 +1,7 @@
 # 1-sex-check：idxstats 判定性别并提取男性 chrY BAM
 
 [path]
-bam_list    = "meta/1-BAM-path.txt"          # 两列 TSV：sample_id  bam_path（BAI 与 BAM 同目录）
+bam_list    = "meta/1-BAM-path.txt"          # 用户准备，两列 TSV：sample_id  BAM 绝对路径（BAI 与 BAM 同目录）
 temp_dir    = "temp/1-sex-check"
 result_dir  = "output/result/1-sex-check"
 sex_module  = "python/sex_check.py"

@@ -2,7 +2,7 @@
 
 [path]
 setup_conf = "conf/0-setup.toml"                 # 参考基因组与区域
-bam_list   = "meta/1-chrY-BAM-path.txt"          # 两列 TSV：sample_id  bam_path（含 @RG SM=sample_id、已建索引）
+bam_list   = "meta/1-chrY-BAM-path.txt"          # 用户准备，两列 TSV：sample_id  BAM 绝对路径（含 @RG SM=sample_id、已建索引）
 temp_dir   = "temp/1-haplotype-caller"
 result_dir = "output/result/1-haplotype-caller"  # 输出于 <build>/<mode>/
 

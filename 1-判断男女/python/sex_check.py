@@ -25,6 +25,8 @@ def _read_list(bam_list: str) -> list[tuple[str, str]]:
         for line in fh:
             if line.strip():
                 sample, bam = line.rstrip("\n").split("\t")[:2]
+                if not Path(bam).is_absolute():
+                    raise ValueError(f"{bam_list}: BAM path must be absolute: {bam}")
                 rows.append((sample, bam))
     if not rows:
         raise ValueError(f"empty BAM list: {bam_list}")

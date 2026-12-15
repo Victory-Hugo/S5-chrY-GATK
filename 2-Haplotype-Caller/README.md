@@ -4,7 +4,7 @@
 
 ## 输入
 
-`meta/1-chrY-BAM-path.txt`：两列 TSV（`sample_id`、`bam_path`）。BAM 为 `1-判断男女` 的输出 `output/result/1-sex-check/chrY_bam/<sample>.chrY.bam`：已建索引，含 `@RG SM=<sample_id>`。
+`meta/1-chrY-BAM-path.txt`：由用户准备，两列 TSV（`sample_id`、BAM 绝对路径）。BAM 为 `1-判断男女` 的输出 `output/result/1-sex-check/chrY_bam/<sample>.chrY.bam`：已建索引，含 `@RG SM=<sample_id>`。
 
 ## 运行参数
 
@@ -49,7 +49,7 @@ Poznik 区域 10,445,993 bp 中有 10,365,818 bp（99.23%）映射到 GRCh38。�
 
 `bash pipe/1-haplotype-caller.sh`
 
-1. `python/check_compat.py` 检查 BAM、FASTA、BED 的坐标兼容性：contig 存在、长度一致（及 M5）、BED 位于 contig 内且有序无重叠、每个 BAM 的 `@RG SM` 唯一且等于 `sample_id`。
+1. `python/check_compat.py` 检查样本表（路径须为绝对路径、`sample_id` 不重复）及 BAM、FASTA、BED 的坐标兼容性：contig 存在、长度一致（及 M5）、BED 位于 contig 内且有序无重叠、每个 BAM 的 `@RG SM` 唯一且等于 `sample_id`。
 2. 每个样本在选定区域上运行 `HaplotypeCaller -ploidy 1 -ERC GVCF`，随后在同一并行任务中运行 `ReblockGVCF -ploidy 1 -do-qual-approx`（GnarlyGenotyper 需要 QUALapprox）。只保留 reblock 后的 GVCF。
 
 输出：`output/result/1-haplotype-caller/<build>/<mode>/<sample>.g.vcf.gz(.tbi)`
@@ -58,7 +58,7 @@ Poznik 区域 10,445,993 bp 中有 10,365,818 bp（99.23%）映射到 GRCh38。�
 
 `bash pipe/2-joint-genotype.sh`
 
-1. 样本表：`meta/2-GVCF-path.txt`（`conf` 中 `gvcf_list`），由用户在 1-haplotype-caller 完成后准备，两列 TSV（`sample_id`、`gvcf_path`，相对路径以项目根目录为准）；示例为本项目 GRCh38/accessible 的 4 个 GVCF。`python/check_compat.py` 逐个检查 GVCF：contig 与参考同名同长、仅含一个样本且等于 `sample_id`、含 `<NON_REF>` 与 `QUALapprox`、已建索引。
+1. 样本表：`meta/2-GVCF-path.txt`（`conf` 中 `gvcf_list`），由用户在 1-haplotype-caller 完成后准备，两列 TSV（`sample_id`、GVCF 绝对路径）；示例为本项目 GRCh38/accessible 的 4 个 GVCF。`python/check_compat.py` 逐个检查 GVCF：contig 与参考同名同长、仅含一个样本且等于 `sample_id`、含 `<NON_REF>` 与 `QUALapprox`、已建索引。
 2. 区域 BED 由 `SplitIntervals --subdivision-mode INTERVAL_SUBDIVISION` 均衡切为 `shard_count` 片。
 3. 每片 `GenomicsDBImport`（`--batch-size`、`--merge-input-intervals`、`--bypass-feature-reader`）→ `GnarlyGenotyper`，片间以 `parallel --bar` 并行；完成后删除该片的 GenomicsDB 工作区。
 4. `GatherVcfs` 合并。
@@ -71,7 +71,7 @@ GVCF 来自其他来源（无 BAM）时，同样只需本步骤：
 
 1. `bash pipe/0-setup.sh`（一次）准备软件、参考基因组与区域 BED。
 2. GVCF 须满足：与 `build` 相同的参考版本（GRCh37：hs37d5，`Y`；GRCh38：GRCh38 analysis set，`chrY`）；由 `HaplotypeCaller -ploidy 1 -ERC GVCF` 再经 `ReblockGVCF -ploidy 1 -do-qual-approx` 生成；覆盖所选区域（`full` 的 GVCF 可用于 `accessible`，反之 accessible 以外的区域视为无覆盖）；bgzip 压缩并有 `.tbi`。
-3. 按 `meta/2-GVCF-path.txt` 的格式（`sample_id<TAB>gvcf_path`）写入 GVCF 路径，在 `conf/2-joint-genotype.toml` 中设置 `build`、`mode`，运行 `bash pipe/2-joint-genotype.sh`。
+3. 按 `meta/2-GVCF-path.txt` 的格式（`sample_id<TAB>GVCF 绝对路径`）写入，在 `conf/2-joint-genotype.toml` 中设置 `build`、`mode`，运行 `bash pipe/2-joint-genotype.sh`。
 
 不满足条件的 GVCF 在分型前即报错退出，并给出原因（如 `no QUALapprox: run ReblockGVCF -do-qual-approx`、`contig chrY absent`）。
 

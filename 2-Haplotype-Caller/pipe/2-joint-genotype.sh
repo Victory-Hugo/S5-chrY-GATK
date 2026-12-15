@@ -21,11 +21,9 @@ mkdir -p "$T" "$OUT"
 rm -rf "$SHARD_DIR" && mkdir -p "$SHARD_DIR"
 
 # 1. 样本表（用户准备的 gvcf_list）与兼容性检查
-awk -F'\t' 'NF >= 2 {print $1"\t"$2}' "$PATH_GVCF_LIST" | while IFS=$'\t' read -r s f; do
-  printf '%s\t%s\n' "$s" "$(realpath "$f")"
-done > "$MAP"
+awk -F'\t' 'NF >= 2 {print $1"\t"$2}' "$PATH_GVCF_LIST" > "$MAP"
 "$SOFTWARE_PYTHON" "$SOFTWARE_COMPAT_MODULE" --reference "$REF" --contig "$CONTIG" --region-bed "$REGION_BED" \
-  --gvcf-list "$MAP" --output "$T/compat.tsv" 2> "$T/compat.log" \
+  --gvcf-list "$PATH_GVCF_LIST" --output "$T/compat.tsv" 2> "$T/compat.log" \
   || { cat "$T/compat.log" >&2; exit 1; }
 
 # 2. 分片

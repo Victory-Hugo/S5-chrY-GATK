@@ -1,6 +1,7 @@
 """Check that BAMs or GVCFs, reference FASTA and region BED share one coordinate system on chrY.
 
 Checks:
+  * every listed path is absolute and every sample_id unique;
   * the contig exists in the FASTA index and the sequence dictionary;
   * BED intervals lie on that contig, within its length, sorted and non-overlapping;
   * BAM: the contig has the same length (and MD5 when both carry M5); exactly one read-group
@@ -109,6 +110,9 @@ def run(reference: str, contig: str, region_bed: str, output: str,
     kind = "BAM" if bam_list else "GVCF"
     with open(bam_list or gvcf_list) as fh:
         samples = [line.rstrip("\n").split("\t")[:2] for line in fh if line.strip()]
+    relative = [p for _, p in samples if not Path(p).is_absolute()]
+    if relative:
+        raise ValueError(f"{bam_list or gvcf_list}: paths must be absolute, e.g. {relative[0]}")
     if len({s for s, _ in samples}) != len(samples):
         raise ValueError(f"{bam_list or gvcf_list}: duplicated sample_id")
     rows, n_fail = [], 0
