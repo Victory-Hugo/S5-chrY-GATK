@@ -1,5 +1,4 @@
 # 0-setup：软件、参考基因组与 chrY 区域（GRCh37 / GRCh38）
-# 本文件也是 1-haplotype-caller、2-joint-genotype 的参考资源配置
 
 [path]
 bin_dir    = "bin"

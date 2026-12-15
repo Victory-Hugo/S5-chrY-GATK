@@ -5,8 +5,6 @@
 set -euo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")/.."
 CONF="${1:-conf/2-joint-genotype.toml}"
-source script/load_config.sh "$CONF" path
-source script/load_config.sh "$PATH_SETUP_CONF" grch37 grch38
 source script/load_config.sh "$CONF"
 source script/select_region.sh
 export JAVA_HOME=$(realpath "$SOFTWARE_JAVA_HOME")

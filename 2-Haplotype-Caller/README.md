@@ -8,7 +8,7 @@
 
 ## 运行参数
 
-`conf/1-haplotype-caller.toml` 与 `conf/2-joint-genotype.toml` 的 `[param]`，两步须一致：
+`conf/1-haplotype-caller.toml` 与 `conf/2-joint-genotype.toml` 各自独立，`[grch37]`/`[grch38]` 段给出参考基因组、染色体名与区域 BED 路径（0-setup 生成的位置）。`[param]` 两步须一致：
 
 | 参数 | 取值 |
 |---|---|

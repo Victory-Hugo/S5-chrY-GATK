@@ -1,7 +1,6 @@
 # 2-joint-genotype：区域 BED 均衡分片 → 每片 GenomicsDBImport + GnarlyGenotyper → GatherVcfs
 
 [path]
-setup_conf = "conf/0-setup.toml"
 gvcf_list  = "meta/2-GVCF-path.txt"               # 用户准备，两列 TSV：sample_id  GVCF 绝对路径
 temp_dir   = "temp/2-joint-genotype"
 result_dir = "output/result/2-joint-genotype"     # 输出于 <build>/<mode>/
@@ -25,3 +24,16 @@ output      = "chrY.joint.vcf.gz"
 jobs     = 4                 # 同时处理的分片数
 threads  = 2                 # 每个分片任务的 GC 线程
 java_mem = "4g"              # 每个分片任务的 Java 堆
+
+# 参考资源（由 0-setup 生成）
+[grch37]
+reference      = "data/reference/GRCh37/hs37d5.fa.gz"
+contig         = "Y"
+accessible_bed = "data/regions/GRCh37/accessible.bed"
+full_bed       = "data/regions/GRCh37/full.bed"
+
+[grch38]
+reference      = "data/reference/GRCh38/GCA_000001405.15_GRCh38_full_plus_hs38d1_analysis_set.fna.gz"
+contig         = "chrY"
+accessible_bed = "data/regions/GRCh38/accessible.bed"
+full_bed       = "data/regions/GRCh38/full.bed"

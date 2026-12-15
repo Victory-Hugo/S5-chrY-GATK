@@ -1,7 +1,6 @@
 # 1-haplotype-caller：chrY BAM → HaplotypeCaller（单倍体，限定区域）→ ReblockGVCF
 
 [path]
-setup_conf = "conf/0-setup.toml"                 # 参考基因组与区域
 bam_list   = "meta/1-chrY-BAM-path.txt"          # 用户准备，两列 TSV：sample_id  BAM 绝对路径（含 @RG SM=sample_id、已建索引）
 temp_dir   = "temp/1-haplotype-caller"
 result_dir = "output/result/1-haplotype-caller"  # 输出于 <build>/<mode>/
@@ -24,3 +23,16 @@ jobs      = 4        # 并行样本数
 threads   = 4        # 每样本 --native-pair-hmm-threads 及 GC 线程
 java_mem  = "4g"
 overwrite = false    # false 时跳过已存在的 GVCF
+
+# 参考资源（由 0-setup 生成）
+[grch37]
+reference      = "data/reference/GRCh37/hs37d5.fa.gz"
+contig         = "Y"
+accessible_bed = "data/regions/GRCh37/accessible.bed"
+full_bed       = "data/regions/GRCh37/full.bed"
+
+[grch38]
+reference      = "data/reference/GRCh38/GCA_000001405.15_GRCh38_full_plus_hs38d1_analysis_set.fna.gz"
+contig         = "chrY"
+accessible_bed = "data/regions/GRCh38/accessible.bed"
+full_bed       = "data/regions/GRCh38/full.bed"
