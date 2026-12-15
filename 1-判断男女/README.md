@@ -1,19 +1,62 @@
-# 1-判断男女
+# 🧬 1-判断男女
 
-## 1-sex-check
+基于 `samtools idxstats` 统计染色体比对读段密度，推断样本遗传性别，并提取男性样本的 chrY BAM，供后续 GATK 联合分型使用。
 
-用 `samtools idxstats` 读取 BAI 中各染色体比对读段数，按读段密度（reads / 染色体长度）相对常染色体的比值判定性别，并把男性样本的 chrY 提取为独立 BAM。
+## 📂 1. 输入文件
 
-- **输入**：`meta/1-BAM-path.txt`，由用户准备（两列 TSV：`sample_id`、BAM 绝对路径；BAI 与 BAM 在同一目录）
-- **染色体命名**：自动识别 GRCh38（`chrX`/`chrY`）与 GRCh37（`X`/`Y`），chrY BAM 按 BAM 自身的 Y 染色体名提取
-- **判定**：`Y_A_ratio ≥ 0.05` 判为 male，`≤ 0.02` 判为 female，介于两者之间判为 ambiguous（阈值在 `conf/1-sex-check.toml` 中设置）
-- **运行**：`bash pipe/1-sex-check.sh`（并行数由 `runtime.jobs` 设置，默认 4，`parallel --bar` 显示进度）
+`meta/1-BAM-path.txt`：两列 TSV，分别为样本 ID 和 BAM 绝对路径。
 
-### 输出 `output/result/1-sex-check/`
+- BAM 须建立 BAI 索引。
+- 自动兼容 GRCh37（`X`、`Y`）和 GRCh38（`chrX`、`chrY`）。
+
+## ⚙️ 2. 参数配置
+
+配置文件：`conf/1-sex-check.toml`
+
+根据 Y 染色体与常染色体的读段密度比值（Y/A）判定性别。
+
+| Y/A | 判定结果 |
+|---|---|
+| ≥ 0.05 | male |
+| ≤ 0.02 | female |
+| 0.02–0.05（不含边界） | ambiguous |
+
+判定阈值支持自定义，`runtime.jobs` 控制并行任务数（默认 4）。
+
+## 🚀 3. 运行流程
+
+`bash pipe/1-sex-check.sh`
+
+- 统计各染色体比对读段数及相对密度。
+- 自动判定样本性别。
+- 提取男性样本的 chrY BAM，完成排序、索引及 Read Group 设置。
+- 通过 `parallel --bar` 实时显示运行进度。
+
+## 📁 4. 输出结果
+
+输出目录：`output/result/1-sex-check/`
 
 | 文件 | 内容 |
 |---|---|
-| `sex_qc.tsv` | sample_id, bam_path, y_contig, autosome_reads, chrX_reads, chrY_reads, unmapped_reads, X_A_ratio, Y_A_ratio, sex |
-| `chrY_bam/<sample>.chrY.bam(.bai)` | 男性样本的 chrY 比对读段，坐标排序，含 `@RG ID/SM=<sample>`（供 GATK 使用） |
+| `sex_qc.tsv` | 样本信息、染色体读段数、X/A、Y/A 及性别判定结果 |
+| `chrY_bam/<sample>.chrY.bam` | 男性样本 chrY BAM |
+| `chrY_bam/<sample>.chrY.bam.bai` | BAM 索引 |
 
-示例数据（GIAB HG001–HG006）中男性的 Y/A 为 0.19–0.21，女性约为 0.01（主要来自 PAR 与 X 同源区的错误比对），X/A 分别约为 0.51 和 0.99。
+输出 BAM 包含标准 Read Group 信息（`ID` 和 `SM`），可直接用于 GATK。
+
+## 📊 5. 流程验证
+
+使用 GIAB HG001–HG006 样本进行验证。
+
+| 指标 | 男性 | 女性 |
+|---|---:|---:|
+| X/A | ≈ 0.51 | ≈ 0.99 |
+| Y/A | 0.19–0.21 | ≈ 0.01 |
+
+✅ 男女性别判定具有明显区分度。
+
+✅ 自动兼容两种参考基因组的染色体命名。
+
+✅ 输出 BAM 可直接用于下游 chrY 变异检测。
+
+女性样本中少量 chrY 比对读段主要来源于 PAR 和 X 染色体同源区域的错误比对。
