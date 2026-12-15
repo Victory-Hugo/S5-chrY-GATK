@@ -1,0 +1,4 @@
+HG002	/home/luolintao/C2-Github-Rep/S5-chrY-GATK/2-Haplotype-Caller/output/result/1-haplotype-caller/GRCh38/accessible/HG002.g.vcf.gz
+HG003	/home/luolintao/C2-Github-Rep/S5-chrY-GATK/2-Haplotype-Caller/output/result/1-haplotype-caller/GRCh38/accessible/HG003.g.vcf.gz
+HG005	/home/luolintao/C2-Github-Rep/S5-chrY-GATK/2-Haplotype-Caller/output/result/1-haplotype-caller/GRCh38/accessible/HG005.g.vcf.gz
+HG006	/home/luolintao/C2-Github-Rep/S5-chrY-GATK/2-Haplotype-Caller/output/result/1-haplotype-caller/GRCh38/accessible/HG006.g.vcf.gz

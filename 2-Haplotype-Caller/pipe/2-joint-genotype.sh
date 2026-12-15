@@ -15,23 +15,15 @@ GATK=$(realpath "$SOFTWARE_GATK")
 JOPT="-Xmx$RUNTIME_JAVA_MEM -XX:+UseParallelGC -XX:ParallelGCThreads=$RUNTIME_THREADS"
 T="$PATH_TEMP_DIR/$REGION_TAG"
 OUT="$PATH_RESULT_DIR/$REGION_TAG"
-GVCF_DIR="$PATH_GVCF_ROOT/$REGION_TAG"
 SHARD_DIR="$T/shards"
 MAP="$T/sample_map.tsv"
 mkdir -p "$T" "$OUT"
 rm -rf "$SHARD_DIR" && mkdir -p "$SHARD_DIR"
 
-# 1. 样本表（gvcf_list，或 gvcf_root 下全部 GVCF，样本名取自 GVCF 头）与兼容性检查
-if [[ -n "$PATH_GVCF_LIST" ]]; then
-  awk -F'\t' 'NF >= 2 {print $1"\t"$2}' "$PATH_GVCF_LIST" | while IFS=$'\t' read -r s f; do
-    printf '%s\t%s\n' "$s" "$(realpath "$f")"
-  done > "$MAP"
-else
-  for f in "$GVCF_DIR"/*.g.vcf.gz; do
-    [[ -e "$f" ]] || { echo "[ERROR] no GVCF in $GVCF_DIR" >&2; exit 1; }
-    printf '%s\t%s\n' "$("$SOFTWARE_BCFTOOLS" query -l "$f" | paste -sd,)" "$(realpath "$f")"
-  done > "$MAP"
-fi
+# 1. 样本表（用户准备的 gvcf_list）与兼容性检查
+awk -F'\t' 'NF >= 2 {print $1"\t"$2}' "$PATH_GVCF_LIST" | while IFS=$'\t' read -r s f; do
+  printf '%s\t%s\n' "$s" "$(realpath "$f")"
+done > "$MAP"
 "$SOFTWARE_PYTHON" "$SOFTWARE_COMPAT_MODULE" --reference "$REF" --contig "$CONTIG" --region-bed "$REGION_BED" \
   --gvcf-list "$MAP" --output "$T/compat.tsv" 2> "$T/compat.log" \
   || { cat "$T/compat.log" >&2; exit 1; }

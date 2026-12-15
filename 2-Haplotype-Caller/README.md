@@ -58,7 +58,7 @@ Poznik 区域 10,445,993 bp 中有 10,365,818 bp（99.23%）映射到 GRCh38。�
 
 `bash pipe/2-joint-genotype.sh`
 
-1. 样本表：`gvcf_list` 非空时读取该两列 TSV（`sample_id`、`gvcf_path`，相对路径以项目根目录为准）；为空时使用 `gvcf_root/<build>/<mode>/` 下全部 GVCF，样本名取自 GVCF 头。`python/check_compat.py` 逐个检查 GVCF：contig 与参考同名同长、仅含一个样本且等于 `sample_id`、含 `<NON_REF>` 与 `QUALapprox`、已建索引。
+1. 样本表：`meta/2-GVCF-path.txt`（`conf` 中 `gvcf_list`），由用户在 1-haplotype-caller 完成后准备，两列 TSV（`sample_id`、`gvcf_path`，相对路径以项目根目录为准）；示例为本项目 GRCh38/accessible 的 4 个 GVCF。`python/check_compat.py` 逐个检查 GVCF：contig 与参考同名同长、仅含一个样本且等于 `sample_id`、含 `<NON_REF>` 与 `QUALapprox`、已建索引。
 2. 区域 BED 由 `SplitIntervals --subdivision-mode INTERVAL_SUBDIVISION` 均衡切为 `shard_count` 片。
 3. 每片 `GenomicsDBImport`（`--batch-size`、`--merge-input-intervals`、`--bypass-feature-reader`）→ `GnarlyGenotyper`，片间以 `parallel --bar` 并行；完成后删除该片的 GenomicsDB 工作区。
 4. `GatherVcfs` 合并。
@@ -67,11 +67,11 @@ Poznik 区域 10,445,993 bp 中有 10,365,818 bp（99.23%）映射到 GRCh38。�
 
 #### 仅从 GVCF 运行
 
-已有 GVCF、没有 BAM 时，只需本步骤：
+GVCF 来自其他来源（无 BAM）时，同样只需本步骤：
 
 1. `bash pipe/0-setup.sh`（一次）准备软件、参考基因组与区域 BED。
 2. GVCF 须满足：与 `build` 相同的参考版本（GRCh37：hs37d5，`Y`；GRCh38：GRCh38 analysis set，`chrY`）；由 `HaplotypeCaller -ploidy 1 -ERC GVCF` 再经 `ReblockGVCF -ploidy 1 -do-qual-approx` 生成；覆盖所选区域（`full` 的 GVCF 可用于 `accessible`，反之 accessible 以外的区域视为无覆盖）；bgzip 压缩并有 `.tbi`。
-3. 编写 `gvcf_list`（`sample_id<TAB>gvcf_path`），在 `conf/2-joint-genotype.toml` 中设置 `gvcf_list`、`build`、`mode`，运行 `bash pipe/2-joint-genotype.sh`。
+3. 按 `meta/2-GVCF-path.txt` 的格式（`sample_id<TAB>gvcf_path`）写入 GVCF 路径，在 `conf/2-joint-genotype.toml` 中设置 `build`、`mode`，运行 `bash pipe/2-joint-genotype.sh`。
 
 不满足条件的 GVCF 在分型前即报错退出，并给出原因（如 `no QUALapprox: run ReblockGVCF -do-qual-approx`、`contig chrY absent`）。
 

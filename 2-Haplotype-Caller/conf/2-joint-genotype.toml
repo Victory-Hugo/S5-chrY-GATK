@@ -2,8 +2,7 @@
 
 [path]
 setup_conf = "conf/0-setup.toml"
-gvcf_list  = ""                                   # 两列 TSV：sample_id  gvcf_path；为空时使用 gvcf_root 下全部 GVCF
-gvcf_root  = "output/result/1-haplotype-caller"   # <build>/<mode>/*.g.vcf.gz（1-haplotype-caller 输出）
+gvcf_list  = "meta/2-GVCF-path.txt"               # 两列 TSV：sample_id  gvcf_path（用户准备）
 temp_dir   = "temp/2-joint-genotype"
 result_dir = "output/result/2-joint-genotype"     # 输出于 <build>/<mode>/
 
@@ -11,7 +10,6 @@ result_dir = "output/result/2-joint-genotype"     # 输出于 <build>/<mode>/
 gatk      = "bin/gatk/gatk"
 java_home = "bin/jdk"
 parallel  = "parallel"
-bcftools  = "bcftools"
 python    = "python"
 compat_module = "python/check_compat.py"
 
