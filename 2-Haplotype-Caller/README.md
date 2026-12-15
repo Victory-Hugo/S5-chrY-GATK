@@ -1,29 +1,97 @@
 # README
 
-本文件夹针对人类的chrY的BAM文件进行GATK的Haplotype Caller分析。
+本文件夹对人类 chrY BAM 进行 GATK 联合分型：HaplotypeCaller → ReblockGVCF → GenomicsDBImport → GnarlyGenotyper，支持 GRCh37 与 GRCh38。
 
 ## 输入
 
-`meta/1-chrY-BAM-path.txt`：两列 TSV（`sample_id`、`bam_path`），BAM 为 `1-判断男女` 的输出 `output/result/1-sex-check/chrY_bam/<sample>.chrY.bam`（坐标排序、已建索引、含 `@RG ID/SM=<sample>`）。
+`meta/1-chrY-BAM-path.txt`：两列 TSV（`sample_id`、`bam_path`）。BAM 为 `1-判断男女` 的输出 `output/result/1-sex-check/chrY_bam/<sample>.chrY.bam`：已建索引，含 `@RG SM=<sample_id>`。
+
+## 运行参数
+
+`conf/1-haplotype-caller.toml` 与 `conf/2-joint-genotype.toml` 的 `[param]`，两步须一致：
+
+| 参数 | 取值 |
+|---|---|
+| `build` | `GRCh37`（hs37d5，染色体名 `Y`）或 `GRCh38`（GRCh38_full_plus_hs38d1_analysis_set，`chrY`），须与 BAM 一致 |
+| `mode` | `accessible`（默认）：Poznik 可调用区域 − PAR − N；`full`：全部非 N 区段 − PAR |
+| `custom_bed` | 非空时替代 `mode`；须与 `build` 同坐标、同染色体命名 |
 
 ## 步骤
 
 ### 0-setup（仅首次）
 
-`bash pipe/0-setup.sh`：把固定版本的软件下载到 `bin/` 以避免版本冲突，并准备与 BAM 配套的参考基因组。
+`bash pipe/0-setup.sh`
 
 | 内容 | 位置 |
 |---|---|
-| GATK 4.6.2.0 | `bin/gatk/` |
-| Eclipse Temurin JDK 17 | `bin/jdk/` |
-| GRCh38_full_plus_hs38d1_analysis_set（与 BAM 比对所用参考一致，chrY PAR 已屏蔽）及 `.fai`/`.dict` | `data/reference/` |
+| GATK 4.6.2.0、Eclipse Temurin JDK 17 | `bin/` |
+| hs37d5、GRCh38 analysis set 及 `.fai`/`.dict` | `data/reference/<build>/` |
+| `accessible.bed`、`full.bed` | `data/regions/<build>/` |
+| `liftover_qc.tsv`、`region_summary.tsv` | `output/result/0-setup/` |
+
+区域构建：
+
+- **PAR**：GIAB genome stratifications v3.6 的 GRCh37/GRCh38 原生 chrY PAR。
+- **full**：参考序列中非 N 区段（`ScatterIntervalsByNs`）− PAR。
+- **accessible**：Poznik et al. (2013, *Science*) 的 chrY 可调用区域（1000 Genomes `chrY_callable_regions.20130802.bed`，GRCh37 原生坐标，Poznik et al. 2016 沿用）∩ full。
+- **GRCh38 accessible**：沿 UCSC `hg19ToHg38` chain 的 chrY→chrY 无缺口比对块逐块映射。每块须满足：仅由一个比对块覆盖；用 `hg38ToHg19` 反向映射后坐标完全复原；两版本参考序列一致性 ≥ 0.999。成功映射比例低于 0.99 时 setup 失败。
+
+| build | region | intervals | bp |
+|---|---|---|---|
+| GRCh37 | accessible | 41 | 10,357,187 |
+| GRCh37 | full | 11 | 22,884,243 |
+| GRCh38 | accessible | 106 | 10,365,818 |
+| GRCh38 | full | 50 | 23,636,355 |
+
+Poznik 区域 10,445,993 bp 中有 10,365,818 bp（99.23%）映射到 GRCh38。未映射部分为 chain 缺口 465 bp、反向映射不一致 79,522 bp（集中于 14.0–15.3 Mb 的 4 个区段）、序列不一致 188 bp。
 
 ### 1-haplotype-caller
 
-`bash pipe/1-haplotype-caller.sh`：对每个 BAM 在 `chrY` 上运行 `HaplotypeCaller -ploidy 1 -ERC GVCF`，用 `parallel --bar` 并行（`runtime.jobs`，默认 4）。参数在 `conf/1-haplotype-caller.toml` 中设置。
+`bash pipe/1-haplotype-caller.sh`
 
-## 输出
+1. `python/check_compat.py` 检查 BAM、FASTA、BED 的坐标兼容性：contig 存在、长度一致（及 M5）、BED 位于 contig 内且有序无重叠、每个 BAM 的 `@RG SM` 唯一且等于 `sample_id`。
+2. 每个样本在选定区域上运行 `HaplotypeCaller -ploidy 1 -ERC GVCF`，随后在同一并行任务中运行 `ReblockGVCF -ploidy 1 -do-qual-approx`（GnarlyGenotyper 需要 QUALapprox）。只保留 reblock 后的 GVCF。
 
-`output/result/1-haplotype-caller/<sample>.g.vcf.gz(.tbi)`：每个 BAM 一个 GVCF。
+输出：`output/result/1-haplotype-caller/<build>/<mode>/<sample>.g.vcf.gz(.tbi)`
 
-GVCF 覆盖整条 chrY。着丝粒附近（约 10–11.7 Mb）、扩增子区和 Yq12 异染色质边界（约 26 Mb、56 Mb）的变异主要是错配产生的假阳性，下游联合分型后应限定在 Y 染色体特异区中可调用的区域。在示例数据（约 5×）的 X 简并区，两人都有可靠基因型（GQ ≥ 20）的 ALT 位点中，父子一致率约 86%，跨家系约 22%。
+### 2-joint-genotype
+
+`bash pipe/2-joint-genotype.sh`
+
+1. 区域 BED 由 `SplitIntervals --subdivision-mode INTERVAL_SUBDIVISION` 均衡切为 `shard_count` 片。
+2. 每片 `GenomicsDBImport`（`--batch-size`、`--merge-input-intervals`、`--bypass-feature-reader`）→ `GnarlyGenotyper`，片间以 `parallel --bar` 并行；完成后删除该片的 GenomicsDB 工作区。
+3. `GatherVcfs` 合并。
+
+输出：`output/result/2-joint-genotype/<build>/<mode>/chrY.joint.vcf.gz(.tbi)`
+
+## 资源设置
+
+`[runtime]`：`jobs` 为并行样本（步骤 1）或分片（步骤 2）数；`threads` 为每个任务的 PairHMM 线程与 JVM GC 线程；`java_mem` 为每个任务的 Java 堆。`jobs × threads` 不宜超过 CPU 核数，`jobs × java_mem` 不宜超过内存。大队列时 `shard_count` 按约 1 Mb/片 设置（accessible 约 10 片，full 约 24 片），`batch_size` 控制 GenomicsDBImport 同时打开的文件数。
+
+## 验证
+
+数据：GIAB HG002/HG003（AJ 父子）与 HG005/HG006（汉族父子）的 hs37d5 与 GRCh38 比对 BAM，取 chrY 后按读段名哈希以同一种子抽样至约 10×，两版本为同一批读段。基因型比较只计双方 GQ ≥ 20、至少一方为 ALT 的双等位 SNP。
+
+**坐标与分片**（4 组 build × mode 全部满足）：位点有序，无重复位点，无区域外位点，REF 与参考序列一致；各分片区间互不重叠，总长等于区域长度；8 片与 1 片的输出除 `AS_QD` 外逐条一致（GATK 对 QD > 35 以随机抖动重设，分片改变随机序列）。
+
+**基因型一致率**
+
+| 比较 | accessible | full |
+|---|---|---|
+| 父子（GRCh37 / GRCh38） | 0.990–0.997 / 0.985–0.996 | 0.786–0.805 / 0.721–0.753 |
+| 跨家系 | 0.25 | 0.35–0.43 |
+| GRCh37 vs GRCh38（同一样本，经 chain 无缺口块映射） | 1.000（每样本 815–1187 位点） | 0.955–0.975 |
+| GnarlyGenotyper vs GenotypeGVCFs（同一批 reblock GVCF） | 1.000 | 1.000 |
+
+GenotypeGVCFs 比 GnarlyGenotyper 多出约 3.5%（accessible）和 6–7%（full）的位点，多为单样本、2–3 条读段支持、QUAL 30–50 的变异。其中父子均可判定的位点，父子不一致率为 86%（双方共有位点为 6%），以假阳性为主；父子一致者约占全部父子一致位点的 0.3%。
+
+**运行时间**（4 样本，24 核，单位：秒）
+
+| build | mode | 1-haplotype-caller | 2-joint-genotype |
+|---|---|---|---|
+| GRCh37 | accessible | 42 | 16 |
+| GRCh37 | full | 189 | 17 |
+| GRCh38 | accessible | 39 | 20 |
+| GRCh38 | full | 218 | 22 |
+
+full 模式的区域为 accessible 的 2.2 倍，HaplotypeCaller 耗时为 4.5–5.6 倍：扩增子与回文区的多拷贝读段使局部组装开销显著增加。4 个样本时联合分型耗时主要来自 JVM 启动，GnarlyGenotyper 的优势随样本数增加而体现；`--bypass-feature-reader` 使 GenomicsDBImport 提速约 16%，输出逐条一致。

@@ -12,8 +12,8 @@ parallel = "parallel"
 python   = "python"
 
 [param]
-y_contig        = "chrY"
-x_contig        = "chrX"
+x_regex         = "^(chr)?X$"   # 兼容 GRCh38（chrX/chrY）与 GRCh37（X/Y）命名
+y_regex         = "^(chr)?Y$"
 autosome_regex  = "^(chr)?([1-9]|1[0-9]|2[0-2])$"
 male_min_y      = 0.05   # Y/A 读段密度比 ≥ 此值为男性
 female_max_y    = 0.02   # Y/A 读段密度比 ≤ 此值为女性；之间为 ambiguous

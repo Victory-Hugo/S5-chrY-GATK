@@ -1,14 +1,39 @@
-# 0-setup：下载固定版本的 GATK、JDK 与配套参考基因组
+# 0-setup：软件、参考基因组与 chrY 区域（GRCh37 / GRCh38）
+# 本文件也是 1-haplotype-caller、2-joint-genotype 的参考资源配置
 
 [path]
-bin_dir  = "bin"
-ref_dir  = "data/reference"
-temp_dir = "temp/0-setup"
+bin_dir    = "bin"
+temp_dir   = "temp/0-setup"
+result_dir = "output/result/0-setup"            # liftOver 质控
 
 [url]
-gatk      = "https://github.com/broadinstitute/gatk/releases/download/4.6.2.0/gatk-4.6.2.0.zip"
-jdk       = "https://api.adoptium.net/v3/binary/latest/17/ga/linux/x64/jdk/hotspot/normal/eclipse"
-reference = "https://ftp.ncbi.nlm.nih.gov/genomes/all/GCA/000/001/405/GCA_000001405.15_GRCh38/seqs_for_alignment_pipelines.ucsc_ids/GCA_000001405.15_GRCh38_full_plus_hs38d1_analysis_set.fna.gz"
+gatk        = "https://github.com/broadinstitute/gatk/releases/download/4.6.2.0/gatk-4.6.2.0.zip"
+jdk         = "https://api.adoptium.net/v3/binary/latest/17/ga/linux/x64/jdk/hotspot/normal/eclipse"
+poznik_bed  = "https://ftp.1000genomes.ebi.ac.uk/vol1/ftp/release/20130502/supporting/chrY/chrY_callable_regions.20130802.bed"
+chain_37_38 = "https://hgdownload.soe.ucsc.edu/goldenPath/hg19/liftOver/hg19ToHg38.over.chain.gz"
+chain_38_37 = "https://hgdownload.soe.ucsc.edu/goldenPath/hg38/liftOver/hg38ToHg19.over.chain.gz"
 
 [software]
 samtools = "samtools"
+bedtools = "bedtools"
+python   = "python"
+liftover_module = "python/liftover_bed.py"
+
+[param]
+liftover_min_identity = 0.999   # 每个映射块的序列一致性下限
+liftover_min_fraction = 0.99    # Poznik 区域成功映射的碱基比例下限
+
+# Poznik et al. (2013) chrY 可调用区域为 GRCh37 原生坐标；GRCh38 由其经 chain 映射得到
+[grch37]
+reference_url = "https://ftp.1000genomes.ebi.ac.uk/vol1/ftp/technical/reference/phase2_reference_assembly_sequence/hs37d5.fa.gz"
+reference     = "data/reference/GRCh37/hs37d5.fa"
+contig        = "Y"
+par_url       = "https://ftp-trace.ncbi.nlm.nih.gov/ReferenceSamples/giab/release/genome-stratifications/v3.6/GRCh37@all/XY/GRCh37_chrY_PAR.bed.gz"
+region_dir    = "data/regions/GRCh37"            # accessible.bed / full.bed
+
+[grch38]
+reference_url = "https://ftp.ncbi.nlm.nih.gov/genomes/all/GCA/000/001/405/GCA_000001405.15_GRCh38/seqs_for_alignment_pipelines.ucsc_ids/GCA_000001405.15_GRCh38_full_plus_hs38d1_analysis_set.fna.gz"
+reference     = "data/reference/GRCh38/GCA_000001405.15_GRCh38_full_plus_hs38d1_analysis_set.fna"
+contig        = "chrY"
+par_url       = "https://ftp-trace.ncbi.nlm.nih.gov/ReferenceSamples/giab/release/genome-stratifications/v3.6/GRCh38@all/XY/GRCh38_chrY_PAR.bed.gz"
+region_dir    = "data/regions/GRCh38"

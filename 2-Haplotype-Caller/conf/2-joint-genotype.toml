@@ -1,0 +1,26 @@
+# 2-joint-genotype：区域 BED 均衡分片 → 每片 GenomicsDBImport + GnarlyGenotyper → GatherVcfs
+
+[path]
+setup_conf = "conf/0-setup.toml"
+bam_list   = "meta/1-chrY-BAM-path.txt"           # 第一列 sample_id 决定纳入的样本
+gvcf_root  = "output/result/1-haplotype-caller"   # <build>/<mode>/<sample>.g.vcf.gz（已 reblock）
+temp_dir   = "temp/2-joint-genotype"
+result_dir = "output/result/2-joint-genotype"     # 输出于 <build>/<mode>/
+
+[software]
+gatk      = "bin/gatk/gatk"
+java_home = "bin/jdk"
+parallel  = "parallel"
+
+[param]
+build       = "GRCh38"       # 须与 1-haplotype-caller 一致
+mode        = "accessible"
+custom_bed  = ""
+shard_count = 8              # 大队列按 ~1 Mb/片 设置
+batch_size  = 50             # GenomicsDBImport 每批读入的样本数
+output      = "chrY.joint.vcf.gz"
+
+[runtime]
+jobs     = 4                 # 同时处理的分片数
+threads  = 2                 # 每个分片任务的 GC 线程
+java_mem = "4g"              # 每个分片任务的 Java 堆

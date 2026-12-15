@@ -1,37 +1,52 @@
 #!/usr/bin/env bash
-# 1-haplotype-caller：GATK HaplotypeCaller -ERC GVCF，每个 chrY BAM 输出一个 GVCF
-# 用法: bash pipe/1-haplotype-caller.sh [conf/1-haplotype-caller.toml]
+# 1-haplotype-caller：每个 chrY BAM 在选定区域上 HaplotypeCaller -ERC GVCF → ReblockGVCF（-do-qual-approx，供 GnarlyGenotyper）
+# 只保留 reblock 后的 GVCF。用法: bash pipe/1-haplotype-caller.sh [conf/1-haplotype-caller.toml]
 set -euo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")/.."
-source script/load_config.sh "${1:-conf/1-haplotype-caller.toml}"
+CONF="${1:-conf/1-haplotype-caller.toml}"
+source script/load_config.sh "$CONF" path
+source script/load_config.sh "$PATH_SETUP_CONF" grch37 grch38
+source script/load_config.sh "$CONF"
+source script/select_region.sh
 export JAVA_HOME=$(realpath "$SOFTWARE_JAVA_HOME")
 export PATH="$JAVA_HOME/bin:$PATH"
 GATK=$(realpath "$SOFTWARE_GATK")
+JOPT="-Xmx$RUNTIME_JAVA_MEM -XX:+UseParallelGC -XX:ParallelGCThreads=$RUNTIME_THREADS"
+T="$PATH_TEMP_DIR/$REGION_TAG"
+OUT="$PATH_RESULT_DIR/$REGION_TAG"
+mkdir -p "$T" "$OUT"
+echo "[region] $REGION_TAG: $REGION_BED ($(awk '{l+=$3-$2} END{print l}' "$REGION_BED") bp)"
 
-TODO="$PATH_TEMP_DIR/todo.tsv"
-mkdir -p "$PATH_TEMP_DIR" "$PATH_RESULT_DIR"
-[[ -s "$PATH_REFERENCE.fai" && -s "${PATH_REFERENCE%.*}.dict" ]] || { echo "[ERROR] reference index missing; run pipe/0-setup.sh" >&2; exit 1; }
+# 1. 坐标兼容性：BAM / FASTA / BED
+"$SOFTWARE_PYTHON" "$SOFTWARE_COMPAT_MODULE" --reference "$REF" --contig "$CONTIG" --region-bed "$REGION_BED" \
+  --bam-list "$PATH_BAM_LIST" --output "$T/compat.tsv" 2> "$T/compat.log" \
+  || { cat "$T/compat.log" >&2; exit 1; }
 
-# 1. 待处理样本；删除不在样本表中的旧输出
-cut -f1 "$PATH_BAM_LIST" > "$PATH_TEMP_DIR/samples.txt"
-for f in "$PATH_RESULT_DIR"/*.g.vcf.gz; do
+# 2. 待处理样本；删除不在样本表中的旧输出
+TODO="$T/todo.tsv"
+cut -f1 "$PATH_BAM_LIST" > "$T/samples.txt"
+for f in "$OUT"/*.g.vcf.gz; do
   [[ -e "$f" ]] || continue
-  grep -qxF "$(basename "$f" .g.vcf.gz)" "$PATH_TEMP_DIR/samples.txt" || rm -f "$f" "$f.tbi"
+  grep -qxF "$(basename "$f" .g.vcf.gz)" "$T/samples.txt" || rm -f "$f" "$f.tbi"
 done
 while IFS=$'\t' read -r s b; do
   [[ -n "$s" ]] || continue
-  [[ -s "$b" && -s "$b.bai" ]] || { echo "[ERROR] $s: BAM/BAI not found: $b" >&2; exit 1; }
-  [[ "$RUNTIME_OVERWRITE" != true && -s "$PATH_RESULT_DIR/$s.g.vcf.gz.tbi" ]] || printf '%s\t%s\n' "$s" "$b"
+  [[ "$RUNTIME_OVERWRITE" != true && -s "$OUT/$s.g.vcf.gz.tbi" ]] || printf '%s\t%s\n' "$s" "$b"
 done < "$PATH_BAM_LIST" > "$TODO"
 
-# 2. HaplotypeCaller
-echo "[HaplotypeCaller] $(wc -l < "$TODO") sample(s)"
+# 3. HaplotypeCaller → ReblockGVCF
+echo "[HaplotypeCaller + ReblockGVCF] $(wc -l < "$TODO") sample(s)"
 if [[ -s "$TODO" ]]; then
   "$SOFTWARE_PARALLEL" --bar --halt now,fail=1 -j "$RUNTIME_JOBS" --colsep '\t' \
-    "$GATK" --java-options "'-Xmx$RUNTIME_JAVA_MEM'" HaplotypeCaller \
-      -R "$PATH_REFERENCE" -I {2} -L "$PARAM_INTERVAL" -ploidy "$PARAM_PLOIDY" -ERC GVCF \
-      --native-pair-hmm-threads "$RUNTIME_THREADS" -O "$PATH_TEMP_DIR/{1}.g.vcf.gz" \
-      '>' "$PATH_TEMP_DIR/{1}.log" '2>&1' \
-    '&&' mv "$PATH_TEMP_DIR/{1}.g.vcf.gz" "$PATH_TEMP_DIR/{1}.g.vcf.gz.tbi" "$PATH_RESULT_DIR/" :::: "$TODO"
+    "$GATK" --java-options "'$JOPT'" HaplotypeCaller \
+      -R "$REF" -I {2} -L "$REGION_BED" -ploidy "$PARAM_PLOIDY" -ERC GVCF \
+      --native-pair-hmm-threads "$RUNTIME_THREADS" -O "$T/{1}.raw.g.vcf.gz" \
+      '>' "$T/{1}.log" '2>&1' \
+    '&&' "$GATK" --java-options "'$JOPT'" ReblockGVCF \
+      -R "$REF" -ploidy "$PARAM_PLOIDY" -do-qual-approx \
+      -V "$T/{1}.raw.g.vcf.gz" -O "$T/{1}.g.vcf.gz" \
+      '>>' "$T/{1}.log" '2>&1' \
+    '&&' rm -f "$T/{1}.raw.g.vcf.gz" "$T/{1}.raw.g.vcf.gz.tbi" \
+    '&&' mv -f "$T/{1}.g.vcf.gz" "$T/{1}.g.vcf.gz.tbi" "$OUT/" :::: "$TODO"
 fi
-echo "[DONE] $(ls "$PATH_RESULT_DIR"/*.g.vcf.gz | wc -l) GVCF in $PATH_RESULT_DIR"
+echo "[DONE] $(ls "$OUT"/*.g.vcf.gz | wc -l) GVCF in $OUT"

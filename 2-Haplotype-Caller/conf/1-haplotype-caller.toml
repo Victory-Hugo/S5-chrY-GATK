@@ -1,22 +1,26 @@
-# 1-haplotype-caller：chrY BAM → GVCF（GATK HaplotypeCaller，单倍体）
+# 1-haplotype-caller：chrY BAM → HaplotypeCaller（单倍体，限定区域）→ ReblockGVCF
 
 [path]
-bam_list   = "meta/1-chrY-BAM-path.txt"   # 两列 TSV：sample_id  bam_path（BAM 需含 @RG 并已建索引）
-reference  = "data/reference/GCA_000001405.15_GRCh38_full_plus_hs38d1_analysis_set.fna"
+setup_conf = "conf/0-setup.toml"                 # 参考基因组与区域
+bam_list   = "meta/1-chrY-BAM-path.txt"          # 两列 TSV：sample_id  bam_path（含 @RG SM=sample_id、已建索引）
 temp_dir   = "temp/1-haplotype-caller"
-result_dir = "output/result/1-haplotype-caller"
+result_dir = "output/result/1-haplotype-caller"  # 输出于 <build>/<mode>/
 
 [software]
-gatk      = "bin/gatk/gatk"
-java_home = "bin/jdk"
-parallel  = "parallel"
+gatk          = "bin/gatk/gatk"
+java_home     = "bin/jdk"
+parallel      = "parallel"
+python        = "python"
+compat_module = "python/check_compat.py"
 
 [param]
-interval = "chrY"
-ploidy   = 1
+build      = "GRCh38"       # GRCh37 | GRCh38，须与 BAM 一致
+mode       = "accessible"   # accessible：Poznik 可调用区域 − PAR − N；full：全部非 N 区段 − PAR
+custom_bed = ""             # 非空时替代 mode，须与 build 同坐标、同染色体命名
+ploidy     = 1
 
 [runtime]
-jobs      = 4
-threads   = 2        # --native-pair-hmm-threads
+jobs      = 4        # 并行样本数
+threads   = 4        # 每样本 --native-pair-hmm-threads 及 GC 线程
 java_mem  = "4g"
 overwrite = false    # false 时跳过已存在的 GVCF
