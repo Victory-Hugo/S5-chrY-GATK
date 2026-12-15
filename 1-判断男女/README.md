@@ -13,6 +13,6 @@
 | 文件 | 内容 |
 |---|---|
 | `sex_qc.tsv` | sample_id, bam_path, autosome_reads, chrX_reads, chrY_reads, unmapped_reads, X_A_ratio, Y_A_ratio, sex |
-| `chrY_bam/<sample>.chrY.bam(.bai)` | 男性样本的 chrY 比对读段 |
+| `chrY_bam/<sample>.chrY.bam(.bai)` | 男性样本的 chrY 比对读段，坐标排序，含 `@RG ID/SM=<sample>`（供 GATK 使用） |
 
 示例数据（GIAB HG001–HG006）中男性的 Y/A 为 0.19–0.21，女性约为 0.01（主要来自 PAR 与 X 同源区的错误比对），X/A 分别约为 0.51 和 0.99。

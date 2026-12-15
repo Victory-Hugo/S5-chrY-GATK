@@ -24,7 +24,7 @@ echo "[2/3] sex inference"
   --male-min-y "$PARAM_MALE_MIN_Y" --female-max-y "$PARAM_FEMALE_MAX_Y"
 mv "$PATH_TEMP_DIR/$QC_TSV" "$PATH_RESULT_DIR/$QC_TSV"
 
-# 3. 提取男性 chrY
+# 3. 提取男性 chrY，补 @RG（ID/SM=sample_id）并坐标排序
 echo "[3/3] extract chrY BAM (male)"
 MALES="$PATH_TEMP_DIR/male.tsv"
 awk -F'\t' 'NR>1 && $9=="male"{print $1"\t"$2}' "$PATH_RESULT_DIR/$QC_TSV" > "$MALES"
@@ -34,11 +34,17 @@ for f in "$BAM_OUT"/*.chrY.bam; do
   s=$(basename "$f" .chrY.bam)
   cut -f1 "$MALES" | grep -qxF "$s" || rm -f "$f" "$f.bai"
 done
-[[ "$RUNTIME_OVERWRITE" == true ]] || awk -F'\t' -v d="$BAM_OUT" \
-  '{f=d"/"$1".chrY.bam"; if ((getline l < (f".bai")) <= 0) print; close(f".bai")}' "$MALES" > "$MALES.todo" && mv "$MALES.todo" "$MALES"
+if [[ "$RUNTIME_OVERWRITE" != true ]]; then
+  while IFS=$'\t' read -r s b; do
+    [[ -s "$BAM_OUT/$s.chrY.bam.bai" ]] || printf '%s\t%s\n' "$s" "$b"
+  done < "$MALES" > "$MALES.todo"
+  mv "$MALES.todo" "$MALES"
+fi
 if [[ -s "$MALES" ]]; then
   "$SOFTWARE_PARALLEL" --bar --halt now,fail=1 -j "$RUNTIME_JOBS" --colsep '\t' \
-    "$SOFTWARE_SAMTOOLS" view -@ "$RUNTIME_THREADS" -b -o "$BAM_TMP/{1}.chrY.bam" {2} "$PARAM_Y_CONTIG" \
+    "$SOFTWARE_SAMTOOLS" view -@ "$RUNTIME_THREADS" -u {2} "$PARAM_Y_CONTIG" \
+    '|' "$SOFTWARE_SAMTOOLS" addreplacerg -m overwrite_all -r "'ID:{1}'" -r "'SM:{1}'" -r "'PL:$PARAM_RG_PLATFORM'" -u - \
+    '|' "$SOFTWARE_SAMTOOLS" sort -@ "$RUNTIME_THREADS" -o "$BAM_TMP/{1}.chrY.bam" - \
     '&&' "$SOFTWARE_SAMTOOLS" index "$BAM_TMP/{1}.chrY.bam" \
     '&&' mv "$BAM_TMP/{1}.chrY.bam" "$BAM_TMP/{1}.chrY.bam.bai" "$BAM_OUT/" :::: "$MALES"
 fi

@@ -1,0 +1,14 @@
+# 0-setup：下载固定版本的 GATK、JDK 与配套参考基因组
+
+[path]
+bin_dir  = "bin"
+ref_dir  = "data/reference"
+temp_dir = "temp/0-setup"
+
+[url]
+gatk      = "https://github.com/broadinstitute/gatk/releases/download/4.6.2.0/gatk-4.6.2.0.zip"
+jdk       = "https://api.adoptium.net/v3/binary/latest/17/ga/linux/x64/jdk/hotspot/normal/eclipse"
+reference = "https://ftp.ncbi.nlm.nih.gov/genomes/all/GCA/000/001/405/GCA_000001405.15_GRCh38/seqs_for_alignment_pipelines.ucsc_ids/GCA_000001405.15_GRCh38_full_plus_hs38d1_analysis_set.fna.gz"
+
+[software]
+samtools = "samtools"

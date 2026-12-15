@@ -17,6 +17,7 @@ x_contig        = "chrX"
 autosome_regex  = "^(chr)?([1-9]|1[0-9]|2[0-2])$"
 male_min_y      = 0.05   # Y/A 读段密度比 ≥ 此值为男性
 female_max_y    = 0.02   # Y/A 读段密度比 ≤ 此值为女性；之间为 ambiguous
+rg_platform     = "ILLUMINA"  # chrY BAM 的 @RG PL
 
 [runtime]
 jobs      = 4

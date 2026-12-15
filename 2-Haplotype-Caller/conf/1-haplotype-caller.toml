@@ -1,0 +1,22 @@
+# 1-haplotype-caller：chrY BAM → GVCF（GATK HaplotypeCaller，单倍体）
+
+[path]
+bam_list   = "meta/1-chrY-BAM-path.txt"   # 两列 TSV：sample_id  bam_path（BAM 需含 @RG 并已建索引）
+reference  = "data/reference/GCA_000001405.15_GRCh38_full_plus_hs38d1_analysis_set.fna"
+temp_dir   = "temp/1-haplotype-caller"
+result_dir = "output/result/1-haplotype-caller"
+
+[software]
+gatk      = "bin/gatk/gatk"
+java_home = "bin/jdk"
+parallel  = "parallel"
+
+[param]
+interval = "chrY"
+ploidy   = 1
+
+[runtime]
+jobs      = 4
+threads   = 2        # --native-pair-hmm-threads
+java_mem  = "4g"
+overwrite = false    # false 时跳过已存在的 GVCF
