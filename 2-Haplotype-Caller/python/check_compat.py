@@ -1,14 +1,18 @@
-"""Check that BAMs, reference FASTA and region BED share one coordinate system on chrY.
+"""Check that BAMs or GVCFs, reference FASTA and region BED share one coordinate system on chrY.
 
 Checks:
   * the contig exists in the FASTA index and the sequence dictionary;
   * BED intervals lie on that contig, within its length, sorted and non-overlapping;
-  * every BAM has the contig with the same length (and the same MD5 when both carry M5);
-  * every BAM has exactly one read-group sample, equal to its sample_id.
+  * BAM: the contig has the same length (and MD5 when both carry M5); exactly one read-group
+    sample, equal to sample_id; indexed;
+  * GVCF: the contig has the same length; exactly one sample, equal to sample_id; <NON_REF>
+    and QUALapprox (ReblockGVCF -do-qual-approx) present; indexed.
 
 Example:
     python check_compat.py --reference GRCh38.fna --contig chrY --region-bed accessible.bed \
         --bam-list meta/1-chrY-BAM-path.txt --output compat.tsv
+    python check_compat.py --reference GRCh38.fna.gz --contig chrY --region-bed accessible.bed \
+        --gvcf-list gvcf.tsv --output compat.tsv
 """
 import argparse
 import csv
@@ -50,7 +54,49 @@ def _check_bed(bed: str, contig: str, length: int) -> tuple[int, int]:
     return n, bp
 
 
-def run(reference: str, contig: str, region_bed: str, bam_list: str, output: str) -> int:
+def _check_bam(path: str, sample: str, contig: str, length: int, ref_md5: str | None) -> list[str]:
+    issue = []
+    with pysam.AlignmentFile(path, "rb") as af:
+        hd = af.header.to_dict()
+        sq = {s["SN"]: s for s in hd.get("SQ", [])}
+        rg = {r.get("SM") for r in hd.get("RG", [])}
+        if contig not in sq:
+            issue.append(f"contig {contig} absent")
+        else:
+            if sq[contig]["LN"] != length:
+                issue.append(f"length {sq[contig]['LN']} != {length}")
+            if ref_md5 and sq[contig].get("M5") and sq[contig]["M5"] != ref_md5:
+                issue.append("MD5 differs")
+        if rg != {sample}:
+            issue.append(f"read-group SM {sorted(x for x in rg if x) or 'missing'} != {sample}")
+        if not af.has_index():
+            issue.append("index missing")
+    return issue
+
+
+def _check_gvcf(path: str, sample: str, contig: str, length: int) -> list[str]:
+    issue = []
+    with pysam.VariantFile(path) as vf:
+        h = vf.header
+        if contig not in h.contigs:
+            issue.append(f"contig {contig} absent")
+        elif h.contigs[contig].length != length:
+            issue.append(f"length {h.contigs[contig].length} != {length}")
+        if list(h.samples) != [sample]:
+            issue.append(f"samples {list(h.samples)} != [{sample}]")
+        if "NON_REF" not in h.alts:
+            issue.append("not a GVCF (no <NON_REF>)")
+        if "QUALapprox" not in h.info:
+            issue.append("no QUALapprox: run ReblockGVCF -do-qual-approx")
+        if not vf.index and not any(Path(path + x).exists() for x in (".tbi", ".csi")):
+            issue.append("index missing")
+    return issue
+
+
+def run(reference: str, contig: str, region_bed: str, output: str,
+        bam_list: str | None = None, gvcf_list: str | None = None) -> int:
+    if (bam_list is None) == (gvcf_list is None):
+        raise ValueError("give exactly one of bam_list or gvcf_list")
     fai = pysam.FastaFile(reference)
     if contig not in fai.references:
         raise ValueError(f"{reference}: contig {contig} not found")
@@ -60,35 +106,28 @@ def run(reference: str, contig: str, region_bed: str, bam_list: str, output: str
     n, bp = _check_bed(region_bed, contig, length)
     log.info("reference %s:%d; BED %d intervals, %d bp", contig, length, n, bp)
 
-    rows, n_fail = [], 0
-    with open(bam_list) as fh:
+    kind = "BAM" if bam_list else "GVCF"
+    with open(bam_list or gvcf_list) as fh:
         samples = [line.rstrip("\n").split("\t")[:2] for line in fh if line.strip()]
-    for sample, bam in samples:
-        issue = []
-        with pysam.AlignmentFile(bam, "rb") as af:
-            sq = {s["SN"]: s for s in af.header.to_dict().get("SQ", [])}
-            rg = {r.get("SM") for r in af.header.to_dict().get("RG", [])}
-            if contig not in sq:
-                issue.append(f"contig {contig} absent")
-            else:
-                if sq[contig]["LN"] != length:
-                    issue.append(f"length {sq[contig]['LN']} != {length}")
-                if ref_md5 and sq[contig].get("M5") and sq[contig]["M5"] != ref_md5:
-                    issue.append("MD5 differs")
-            if rg != {sample}:
-                issue.append(f"read-group SM {sorted(x for x in rg if x) or 'missing'} != {sample}")
-            if not af.has_index():
-                issue.append("index missing")
+    if len({s for s, _ in samples}) != len(samples):
+        raise ValueError(f"{bam_list or gvcf_list}: duplicated sample_id")
+    rows, n_fail = [], 0
+    for sample, path in samples:
+        try:
+            issue = (_check_bam(path, sample, contig, length, ref_md5) if bam_list
+                     else _check_gvcf(path, sample, contig, length))
+        except (OSError, ValueError) as e:
+            issue = [f"cannot open: {e}"]
         n_fail += bool(issue)
-        rows.append({"sample_id": sample, "bam_path": bam, "status": "FAIL" if issue else "PASS",
+        rows.append({"sample_id": sample, "path": path, "status": "FAIL" if issue else "PASS",
                      "issue": "; ".join(issue)})
         if issue:
             log.error("%s: %s", sample, "; ".join(issue))
     with open(output, "w", newline="") as fh:
-        w = csv.DictWriter(fh, ["sample_id", "bam_path", "status", "issue"], delimiter="\t", lineterminator="\n")
+        w = csv.DictWriter(fh, ["sample_id", "path", "status", "issue"], delimiter="\t", lineterminator="\n")
         w.writeheader()
         w.writerows(rows)
-    log.info("%d/%d BAM compatible", len(rows) - n_fail, len(rows))
+    log.info("%d/%d %s compatible", len(rows) - n_fail, len(rows), kind)
     return 1 if n_fail else 0
 
 
@@ -97,8 +136,10 @@ def build_parser():
     p.add_argument("--reference", required=True, help="FASTA (plain or bgzip with .gzi) with .fai and .dict")
     p.add_argument("--contig", required=True)
     p.add_argument("--region-bed", required=True)
-    p.add_argument("--bam-list", required=True, help="TSV: sample_id, bam_path")
-    p.add_argument("--output", required=True, help="per-BAM report TSV")
+    g = p.add_mutually_exclusive_group(required=True)
+    g.add_argument("--bam-list", help="TSV: sample_id, bam_path")
+    g.add_argument("--gvcf-list", help="TSV: sample_id, gvcf_path (reblocked with -do-qual-approx)")
+    p.add_argument("--output", required=True, help="per-file report TSV")
     return p
 
 

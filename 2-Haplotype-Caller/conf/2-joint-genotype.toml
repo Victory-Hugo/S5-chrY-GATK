@@ -2,8 +2,8 @@
 
 [path]
 setup_conf = "conf/0-setup.toml"
-bam_list   = "meta/1-chrY-BAM-path.txt"           # 第一列 sample_id 决定纳入的样本
-gvcf_root  = "output/result/1-haplotype-caller"   # <build>/<mode>/<sample>.g.vcf.gz（已 reblock）
+gvcf_list  = ""                                   # 两列 TSV：sample_id  gvcf_path；为空时使用 gvcf_root 下全部 GVCF
+gvcf_root  = "output/result/1-haplotype-caller"   # <build>/<mode>/*.g.vcf.gz（1-haplotype-caller 输出）
 temp_dir   = "temp/2-joint-genotype"
 result_dir = "output/result/2-joint-genotype"     # 输出于 <build>/<mode>/
 
@@ -11,10 +11,13 @@ result_dir = "output/result/2-joint-genotype"     # 输出于 <build>/<mode>/
 gatk      = "bin/gatk/gatk"
 java_home = "bin/jdk"
 parallel  = "parallel"
+bcftools  = "bcftools"
+python    = "python"
+compat_module = "python/check_compat.py"
 
 [param]
-build       = "GRCh38"       # 须与 1-haplotype-caller 一致
-mode        = "accessible"
+build       = "GRCh38"       # 须与 GVCF 的参考版本一致
+mode        = "accessible"   # GVCF 须覆盖该区域（full 的 GVCF 可用于 accessible，反之缺失区域为无覆盖）
 custom_bed  = ""
 shard_count = 8              # 大队列按 ~1 Mb/片 设置
 batch_size  = 50             # GenomicsDBImport 每批读入的样本数
